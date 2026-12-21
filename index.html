@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>수업 사진 보내기</title>
+<meta name="claude:search" content="아동 미술학원 강사가 수업 후 아이별 사진을 나누고, 반별 수업 설명문을 붙여 학부모에게 문자나 메신저로 보내는 모바일 도구. 사진을 순서대로 탭해 아이별로 구분하고, 주간 설명문 템플릿으로 메시지를 자동 완성한다. 노란 바탕의 크레용 느낌 화면.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#17140f);--card:light-dark(#fff,#221e17);--ink:light-dark(#1d1a14,#f5efe2);--mute:light-dark(#6f675a,#b3a994);--line:light-dark(#ece3cf,#3a3326);--sun:#ffd23f;--accent:#e8492f;--blue:#2f6fe8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
+button,input,textarea,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border:0;border-radius:12px;padding:0 16px;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button.hot{background:var(--accent);color:#fff}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,textarea,select{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card)}
+textarea{min-height:110px;resize:vertical;line-height:1.5}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px 80px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px;margin-top:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.small{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--sun);color:#1d1a14;padding:20px 16px 0}
+header .wrap{padding-bottom:0}
+header h1{font-size:36px}
+header p{margin:6px 0 14px;font-size:15px}
+nav{display:flex;gap:6px;overflow-x:auto}
+nav button{background:transparent;color:#1d1a14;border-radius:12px 12px 0 0;padding:0 14px;flex:none}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header><div class="wrap">
+  <h1>수업 사진 보내기</h1>
+  <p>사진을 아이별로 나누면, 이번 주 설명문이 붙은 메시지가 완성돼요.</p>
+  <nav role="tablist">
+    <button role="tab" data-tab="send" aria-selected="true">오늘 보내기</button>
+    <button role="tab" data-tab="week" aria-selected="false">이번 주 설명</button>
+    <button role="tab" data-tab="kids" aria-selected="false">반·아이 관리</button>
+  </nav>
+</div></header>
+
+<style>
+.step{display:flex;gap:10px;align-items:baseline}
+.step b{font-family:Jua,sans-serif;font-size:22px;color:var(--accent);flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin-top:12px}
+.ph{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;padding:0;background:var(--line);min-height:0}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph span{position:absolute;left:4px;bottom:4px;padding:2px 8px;border-radius:99px;font-size:13px;font-weight:700;color:#fff}
+.ph .n{left:auto;right:4px;top:4px;bottom:auto;background:rgba(0,0,0,.45);font-weight:500}
+.ph.un{outline:0}
+.now{display:flex;gap:10px;align-items:center;padding:12px;border-radius:14px;background:var(--sun);color:#1d1a14;margin-top:12px;flex-wrap:wrap}
+.now strong{font-family:Jua,sans-serif;font-size:22px;font-weight:400}
+.msg{white-space:pre-wrap;background:#fff3a6;color:#1d1a14;border-radius:14px;padding:12px 14px;font-size:15px;margin:10px 0}
+.kidhead{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.sent{color:#1a8a4a;font-weight:700}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chips button{min-height:40px;padding:0 12px}
+.chips button[aria-pressed=true]{background:var(--accent);color:#fff}
+.chips button[aria-pressed=false]{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+</style>
+<main class="wrap">
+<section id="tab-send">
+  <div class="card">
+    <div class="step"><b>1</b><h3>반 고르기</h3></div>
+    <div class="chips" id="dayChips"></div>
+    <div class="chips" id="classChips"></div>
+  </div>
+  <div class="card">
+    <div class="step"><b>2</b><h3>사진 고르고 아이별로 나누기</h3></div>
+    <p class="small">사진첩에서 오늘 사진을 순서대로 한꺼번에 고르세요. 그다음 <b>각 아이의 마지막 사진</b>을 탭하면 거기까지가 그 아이 사진이 돼요.</p>
+    <div class="row">
+      <label class="ghost" style="margin:0"><input id="pick" type="file" accept="image/*" multiple style="display:none"><span role="button" tabindex="0" id="pickBtn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer">사진 고르기</span></label>
+      <button class="ghost" id="undo">한 단계 되돌리기</button>
+      <button class="ghost" id="clearPh">사진 비우기</button>
+    </div>
+    <div class="now" id="now"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+  <div class="card">
+    <div class="step"><b>3</b><h3>아이별로 보내기</h3></div>
+    <p class="small"><b>사진+글 보내기</b>를 누르면 휴대폰 공유 창이 열려요. 메시지나 카카오톡에서 어머님을 고르면 끝이에요. 공유 창이 안 열리는 화면에서는 글을 복사해 붙여넣으세요.</p>
+    <div id="out"></div>
+  </div>
+</section>
+
+<section id="tab-week" hidden>
+  <div class="card">
+    <h3>단계별 이번 주 설명</h3>
+    <p class="small">화요일마다 단계별(S1~초등)로 한 번만 고쳐두면, 그 단계의 모든 반 메시지에 그 주 내내 들어가요.</p>
+    <label for="wkLevel">수업 단계</label>
+    <select id="wkLevel"></select>
+    <p class="small" id="wkSlots"></p>
+    <label for="wkTopic">이번 주 주제</label>
+    <input id="wkTopic" placeholder="예: 악어늪">
+    <label for="wkDesc">수업 설명</label>
+    <textarea id="wkDesc" placeholder="책을 읽고 노래를 부르며..."></textarea>
+    <label for="wkNext">다음 주 주제 (비워두면 생략)</label>
+    <input id="wkNext" placeholder="예: 눈사람 마을">
+  </div>
+  <div class="card">
+    <h3>메시지 틀</h3>
+    <p class="small">{이름} {주제} {설명} {다음주} 자리에 내용이 자동으로 들어가요.</p>
+    <label for="tpl">틀</label>
+    <textarea id="tpl" style="min-height:150px"></textarea>
+    <label for="nextTpl">다음 주 안내 문장</label>
+    <input id="nextTpl">
+    <div class="row" style="margin-top:10px"><button class="ghost" id="tplReset">처음 틀로 되돌리기</button></div>
+  </div>
+</section>
+
+<section id="tab-kids" hidden>
+  <div class="card">
+    <h3>반 목록</h3>
+    <p class="small">요일·시간·수업 단계를 바로 고칠 수 있어요. 단계에 따라 들어가는 설명문이 정해져요.</p>
+    <div id="classList"></div>
+    <label for="ncDay">새 반</label>
+    <div class="row">
+      <select id="ncDay" style="flex:1 1 70px"></select>
+      <input id="ncTime" placeholder="16:30" style="flex:1 1 90px">
+      <select id="ncLevel" style="flex:1 1 90px"></select>
+      <button id="addClass">반 추가</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3>아이 목록</h3>
+    <p class="small">이름과 번호는 이 휴대폰에만 저장되고 어디로도 보내지지 않아요.</p>
+    <div id="kidList"></div>
+    <label for="kName">새 아이</label>
+    <div class="row">
+      <input id="kName" placeholder="이름 (예: 하린)" style="flex:1 1 120px">
+      <input id="kPhone" type="tel" inputmode="tel" placeholder="어머님 번호" style="flex:1 1 150px">
+      <select id="kClass" style="flex:1 1 120px"></select>
+      <button id="addKid">추가</button>
+    </div>
+  </div>
+</section>
+<p class="small" style="margin-top:24px">반 구성은 2026년 12월 명부 기준이에요. 아이 이름과 어머님 번호는 반·아이 관리에서 처음 한 번 넣어주세요. 이 휴대폰에만 저장돼요.</p>
+</main>
+
+<script>
+{
+const KEY='artclass-sender-v2';
+const DAYS=['월','화','수','목','금','토','일'];
+const LEVELS=['S1','S2','S3','S4','초등'];
+const COLORS=['#e8492f','#2f6fe8','#1a8a4a','#9b3fd1','#d9780f','#0f8f95','#c2306b'];
+const DEF_TPL="안녕하세요 {이름} 어머님!\n이번주는 '{주제}' 주제로 수업을 진행했습니다. {설명}\n{다음주}\n활동사진 보내드립니다!";
+const DEF_NEXT="다음 주에는 '{다음주제}' 수업이 예정되어 있습니다.";
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+// 2026-12 명부 기준 반 구성 (아이 이름은 각 휴대폰에서 입력)
+const ROSTER=[
+  ['화','15:30','S3',[]],
+  ['화','16:30','S1',[]],
+  ['화','17:30','초등',[]],
+  ['수','15:30','S3',[]],
+  ['수','16:30','S3',[]],
+  ['수','17:30','S3',[]],
+  ['목','16:30','S2',[]],
+  ['금','15:30','초등',[]],
+  ['금','16:30','S4',[]],
+  ['금','17:30','S4',[]],
+  ['토','10:00','S4',[]],
+  ['토','11:00','초등',[]],
+  ['토','12:30','초등',[]],
+  ['토','13:50','초등',[]],
+];
+const seed=()=>{
+  const levels=LEVELS.map(n=>({id:n,topic:'',desc:'',next:''}));
+  levels[0].topic='악어늪';
+  levels[0].desc='책을 읽고 노래를 부르며 악어의 생김새와 특징을 알아보았습니다. 음악에 맞춰 엉금엉금 숲길을 걸으며 대근육 활동을 해보고, 휴지를 풀거 말고 날리고 뜯는 다양한 놀이를 통해 소근육과 감각을 자극해 보았습니다. 휴지를 물에 풀어 죽을 만들고 물감으로 염색한 뒤 악어를 꾸며주며 창의력과 색채표현력을 기를 수 있는 수업이였습니다.';
+  const classes=[],kids=[];
+  ROSTER.forEach(([day,time,level,names])=>{const id=uid();classes.push({id,day,time,level});names.forEach(n=>kids.push({id:uid(),classId:id,name:n,phone:''}))});
+  const today=DAYS[(new Date().getDay()+6)%7];
+  const first=classes.find(c=>c.day===today)||classes[0];
+  return {levels,classes,kids,tpl:DEF_TPL,nextTpl:DEF_NEXT,cur:first.id,day:first.day};
+};
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.classes||!S.levels)S=seed();
+{const today=DAYS[(new Date().getDay()+6)%7];if(S.classes.some(c=>c.day===today)&&S.day!==today){S.day=today;S.cur=S.classes.find(c=>c.day===today).id}}
+const lvl=id=>S.levels.find(l=>l.id===id);
+const cname=c=>c?`${c.day} ${c.time} · ${c.level}`:'';
+const dayOrder=c=>DAYS.indexOf(c.day)*10000+parseInt((c.time||'0').replace(':',''),10);
+const sortClasses=()=>S.classes.sort((a,b)=>dayOrder(a)-dayOrder(b));
+sortClasses();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+// session state: photos
+let photos=[]; // {url,file,kid}
+let history=[];
+let sent={};
+
+const cls=id=>S.classes.find(c=>c.id===id);
+const kidsOf=cid=>S.kids.filter(k=>k.classId===cid);
+const color=i=>COLORS[i%COLORS.length];
+
+const buildMsg=(kid)=>{
+  const c=lvl((cls(kid.classId)||{}).level)||{};
+  const nx=c.next?S.nextTpl.replace(/\{다음주제\}/g,c.next):'';
+  return S.tpl.replace(/\{이름\}/g,kid.name).replace(/\{주제\}/g,c.topic||'').replace(/\{설명\}/g,c.desc||'').replace(/\{다음주\}/g,nx).replace(/\n{2,}/g,'\n').trim();
+};
+
+/* tabs */
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  ['send','week','kids'].forEach(t=>$('tab-'+t).hidden=t!==b.dataset.tab);
+  renderAll();
+}));
+
+/* send tab */
+const renderChips=()=>{
+  const days=DAYS.filter(d=>S.classes.some(c=>c.day===d));
+  if(!days.includes(S.day))S.day=days[0];
+  $('dayChips').innerHTML=days.map(d=>`<button aria-pressed="${d===S.day}" data-d="${d}">${d}요일</button>`).join('');
+  $('classChips').innerHTML=S.classes.filter(c=>c.day===S.day).map(c=>`<button aria-pressed="${c.id===S.cur}" data-c="${c.id}">${esc(c.time)} ${esc(c.level)} <span class="small" style="color:inherit">${kidsOf(c.id).length}명</span></button>`).join('');
+};
+$('dayChips').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  S.day=b.dataset.d;const f=S.classes.find(c=>c.day===S.day);if(f)S.cur=f.id;save();
+  photos.forEach(p=>p.kid=null);history=[];sent={};
+  renderSend();
+});
+$('classChips').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  S.cur=b.dataset.c;save();
+  photos.forEach(p=>p.kid=null);history=[];sent={};
+  renderSend();
+});
+const curKids=()=>kidsOf(S.cur);
+const nextKidIdx=()=>{
+  const ks=curKids();const used=new Set(photos.map(p=>p.kid).filter(Boolean));
+  return ks.findIndex(k=>!used.has(k.id));
+};
+const renderNow=()=>{
+  const ks=curKids();
+  if(!ks.length){$('now').innerHTML='이 반에 아이가 없어요. <b>반·아이 관리</b>에서 추가해 주세요.';return}
+  if(!photos.length){$('now').innerHTML='<span>사진을 고르면 시작돼요</span>';return}
+  const i=nextKidIdx();
+  const left=photos.filter(p=>!p.kid).length;
+  if(i<0||!left){$('now').innerHTML=`<strong>나누기 완료</strong><span>아래에서 보내세요</span>`;return}
+  $('now').innerHTML=`<span>지금 나누는 중</span><strong><i class="dot" style="background:${color(i)}"></i>${esc(ks[i].name)}</strong><span class="small" style="color:#1d1a14">이 아이의 <b>마지막 사진</b>을 탭하세요 · 남은 사진 ${left}장</span>`;
+};
+const renderGrid=()=>{
+  const ks=curKids();
+  $('grid').innerHTML=photos.map((p,i)=>{
+    const ki=ks.findIndex(k=>k.id===p.kid);
+    return `<button class="ph" data-i="${i}" aria-label="사진 ${i+1}${ki>=0?', '+esc(ks[ki].name):''}"><img src="${p.url}" alt=""><span class="n">${i+1}</span>${ki>=0?`<span style="background:${color(ki)}">${esc(ks[ki].name)}</span>`:''}</button>`;
+  }).join('');
+};
+$('grid').addEventListener('click',e=>{
+  const b=e.target.closest('.ph');if(!b)return;
+  const i=+b.dataset.i;const ks=curKids();const k=nextKidIdx();
+  if(k<0||photos[i].kid)return;
+  const changed=[];
+  for(let j=0;j<=i;j++)if(!photos[j].kid){photos[j].kid=ks[k].id;changed.push(j)}
+  history.push(changed);
+  // last kid gets everything remaining automatically
+  if(k===ks.length-2){const rest=[];photos.forEach((p,j)=>{if(!p.kid){p.kid=ks[k+1].id;rest.push(j)}});if(rest.length)history.push(rest)}
+  renderSend();
+});
+$('undo').addEventListener('click',()=>{const h=history.pop();if(h){h.forEach(j=>photos[j].kid=null);renderSend()}});
+$('clearPh').addEventListener('click',()=>{photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];history=[];sent={};renderSend()});
+$('pickBtn').addEventListener('click',()=>$('pick').click());
+$('pickBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('pick').click()}});
+$('pick').addEventListener('change',e=>{
+  const fs=[...e.target.files].sort((a,b)=>a.lastModified-b.lastModified);
+  fs.forEach(f=>photos.push({file:f,url:URL.createObjectURL(f),kid:null}));
+  e.target.value='';renderSend();
+});
+
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const smsHref=(phone,body)=>`sms:${phone.replace(/[^0-9+]/g,'')}${isIOS?'&':'?'}body=${encodeURIComponent(body)}`;
+
+const renderOut=()=>{
+  const ks=curKids();
+  if(!ks.length){$('out').innerHTML='';return}
+  $('out').innerHTML=ks.map((k,i)=>{
+    const n=photos.filter(p=>p.kid===k.id).length;
+    const m=buildMsg(k);
+    return `<div class="card" style="margin-top:10px">
+      <div class="kidhead"><h3><i class="dot" style="background:${color(i)}"></i>${esc(k.name)}</h3><span class="small">사진 ${n}장${k.phone?' · '+esc(k.phone):' · 번호 없음'} ${sent[k.id]?'<span class="sent">· 보냄</span>':''}</span></div>
+      <div class="msg">${esc(m)}</div>
+      <div class="row">
+        <button class="hot" data-share="${k.id}">사진+글 보내기</button>
+        <button class="ghost" data-copy="${k.id}">글 복사</button>
+        ${k.phone?`<a href="${smsHref(k.phone,m)}" data-sms="${k.id}" style="display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ink)">문자로 글만 보내기</a>`:''}
+      </div>
+      <p class="small" data-note="${k.id}"></p>
+    </div>`;
+  }).join('');
+};
+$('out').addEventListener('click',async e=>{
+  const sh=e.target.closest('[data-share]'),cp=e.target.closest('[data-copy]'),sm=e.target.closest('[data-sms]');
+  const id=(sh||cp||sm)?.dataset.share||(sh||cp||sm)?.dataset.copy||(sh||cp||sm)?.dataset.sms;
+  if(!id)return;
+  const k=S.kids.find(x=>x.id===id);const m=buildMsg(k);
+  const note=t=>{const el=document.querySelector(`[data-note="${id}"]`);if(el)el.textContent=t};
+  if(sm){sent[id]=1;setTimeout(renderOut,500);return}
+  if(cp){try{await navigator.clipboard.writeText(m);note('복사했어요. 대화방에 붙여넣으세요.')}catch(err){note('복사가 막혔어요. 위 글을 길게 눌러 복사해 주세요.')}return}
+  const files=photos.filter(p=>p.kid===id).map(p=>p.file);
+  const data={text:m,files};
+  try{
+    if(!navigator.share||(files.length&&navigator.canShare&&!navigator.canShare(data)))throw new Error('no-share');
+    await navigator.share(files.length?data:{text:m});
+    sent[id]=1;renderOut();
+  }catch(err){
+    if(err&&err.name==='AbortError')return;
+    try{await navigator.clipboard.writeText(m);note('이 화면에서는 공유 창을 열 수 없어서 글만 복사했어요. 휴대폰 브라우저(사파리·크롬)에서 열면 사진까지 한 번에 보낼 수 있어요.')}
+    catch(e2){note('이 화면에서는 공유 창을 열 수 없어요. 휴대폰 브라우저(사파리·크롬)에서 열어주세요.')}
+  }
+});
+const renderSend=()=>{renderChips();renderNow();renderGrid();renderOut()};
+
+/* week tab */
+const renderWeek=()=>{
+  const v=$('wkLevel').value||(cls(S.cur)||{}).level||LEVELS[0];
+  $('wkLevel').innerHTML=S.levels.map(l=>`<option value="${l.id}">${esc(l.id)}</option>`).join('');
+  $('wkLevel').value=v;
+  const l=lvl(v);if(!l)return;
+  const slots=S.classes.filter(c=>c.level===v).map(c=>`${c.day} ${c.time}`);
+  $('wkSlots').textContent=slots.length?`이 설명이 들어가는 반: ${slots.join(', ')}`:'이 단계로 정해진 반이 아직 없어요.';
+  $('wkTopic').value=l.topic;$('wkDesc').value=l.desc;$('wkNext').value=l.next;
+  $('tpl').value=S.tpl;$('nextTpl').value=S.nextTpl;
+};
+$('wkLevel').addEventListener('change',renderWeek);
+[['wkTopic','topic'],['wkDesc','desc'],['wkNext','next']].forEach(([id,f])=>$(id).addEventListener('input',e=>{const l=lvl($('wkLevel').value);if(l){l[f]=e.target.value;save()}}));
+$('tpl').addEventListener('input',e=>{S.tpl=e.target.value;save()});
+$('nextTpl').addEventListener('input',e=>{S.nextTpl=e.target.value;save()});
+$('tplReset').addEventListener('click',()=>{S.tpl=DEF_TPL;S.nextTpl=DEF_NEXT;save();renderWeek()});
+
+/* kids tab */
+const opt=(arr,sel)=>arr.map(x=>`<option${x===sel?' selected':''}>${esc(x)}</option>`).join('');
+const renderKids=()=>{
+  sortClasses();
+  $('kClass').innerHTML=S.classes.map(c=>`<option value="${c.id}">${esc(cname(c))}</option>`).join('');$('kClass').value=S.cur;
+  $('ncDay').innerHTML=opt(DAYS.slice(0,6),'화');$('ncLevel').innerHTML=opt(LEVELS,'S1');
+  $('classList').innerHTML=S.classes.map(c=>`<div class="row" style="margin-top:8px">
+    <select data-cday="${c.id}" aria-label="요일" style="flex:1 1 64px">${opt(DAYS.slice(0,6),c.day)}</select>
+    <input value="${esc(c.time)}" data-ctime="${c.id}" aria-label="시간" style="flex:1 1 80px">
+    <select data-clevel="${c.id}" aria-label="수업 단계" style="flex:1 1 80px">${opt(LEVELS,c.level)}</select>
+    <button class="ghost" data-cdel="${c.id}">삭제</button></div>`).join('');
+  $('kidList').innerHTML=S.classes.map(c=>{
+    const ks=kidsOf(c.id);if(!ks.length)return'';
+    return `<p style="margin:14px 0 4px;font-weight:700">${esc(cname(c))}</p>`+ks.map(k=>`<div class="row" style="margin-top:6px">
+      <input value="${esc(k.name)}" data-kname="${k.id}" aria-label="이름" style="flex:1 1 90px">
+      <input value="${esc(k.phone)}" data-kphone="${k.id}" type="tel" inputmode="tel" placeholder="어머님 번호" aria-label="번호" style="flex:1 1 130px">
+      <button class="ghost" data-kdel="${k.id}" aria-label="${esc(k.name)} 삭제">삭제</button></div>`).join('');
+  }).join('');
+};
+$('classList').addEventListener('change',e=>{const t=e.target;const c=cls(t.dataset.cday||t.dataset.ctime||t.dataset.clevel);if(!c)return;
+  if(t.dataset.cday)c.day=t.value;else if(t.dataset.ctime)c.time=t.value.trim();else c.level=t.value;save();renderKids()});
+$('classList').addEventListener('click',e=>{const id=e.target.dataset.cdel;if(!id)return;
+  if(kidsOf(id).length){e.target.textContent='아이를 먼저 삭제';return}
+  S.classes=S.classes.filter(c=>c.id!==id);if(S.cur===id)S.cur=S.classes[0]?.id;save();renderKids()});
+$('kidList').addEventListener('input',e=>{const t=e.target;const k=S.kids.find(x=>x.id===(t.dataset.kname||t.dataset.kphone));if(!k)return;
+  if(t.dataset.kname)k.name=t.value;else k.phone=t.value;save()});
+$('kidList').addEventListener('click',e=>{const id=e.target.dataset.kdel;if(!id)return;S.kids=S.kids.filter(k=>k.id!==id);save();renderKids()});
+$('addClass').addEventListener('click',()=>{const t=$('ncTime').value.trim();if(!t)return;S.classes.push({id:uid(),day:$('ncDay').value,time:t,level:$('ncLevel').value});$('ncTime').value='';save();renderKids()});
+$('addKid').addEventListener('click',()=>{const n=$('kName').value.trim();if(!n)return;S.kids.push({id:uid(),classId:$('kClass').value,name:n,phone:$('kPhone').value.trim()});$('kName').value='';$('kPhone').value='';save();renderKids()});
+
+const renderAll=()=>{renderSend();renderWeek();renderKids()};
+renderAll();
+}
+</script>
+</body>
+</html>
