@@ -120,6 +120,17 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 </section>
 
 <section id="tab-kids" hidden>
+  <div class="card" style="border-color:var(--sun);border-width:3px">
+    <h3>학생명부 파일로 한 번에 넣기</h3>
+    <p class="small">매달 받는 학생명부 엑셀 파일을 고르면, 아래 이름의 선생님 반과 아이들이 자동으로 정리돼요. 파일은 이 휴대폰 안에서만 읽고 어디에도 올라가지 않아요. 이미 넣은 어머님 번호는 이름이 같으면 그대로 남아요.</p>
+    <label for="imTeacher">선생님 이름</label>
+    <input id="imTeacher" value="차연수">
+    <div class="row" style="margin-top:10px">
+      <input id="imFile" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">
+      <button id="imBtn" class="hot">명부 파일 고르기</button>
+    </div>
+    <p class="small" id="imNote" role="status"></p>
+  </div>
   <div class="card">
     <h3>반 목록</h3>
     <p class="small">요일·시간·수업 단계를 바로 고칠 수 있어요. 단계에 따라 들어가는 설명문이 정해져요.</p>
@@ -370,6 +381,80 @@ $('kidList').addEventListener('input',e=>{const t=e.target;const k=S.kids.find(x
 $('kidList').addEventListener('click',e=>{const id=e.target.dataset.kdel;if(!id)return;S.kids=S.kids.filter(k=>k.id!==id);save();renderKids()});
 $('addClass').addEventListener('click',()=>{const t=$('ncTime').value.trim();if(!t)return;S.classes.push({id:uid(),day:$('ncDay').value,time:t,level:$('ncLevel').value});$('ncTime').value='';save();renderKids()});
 $('addKid').addEventListener('click',()=>{const n=$('kName').value.trim();if(!n)return;S.kids.push({id:uid(),classId:$('kClass').value,name:n,phone:$('kPhone').value.trim()});$('kName').value='';$('kPhone').value='';save();renderKids()});
+
+
+/* roster import */
+const XLSX_URL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+const loadXLSX=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{const t=document.createElement('script');t.src=XLSX_URL;t.onload=ok;t.onerror=()=>no(new Error('load'));document.head.appendChild(t)});
+const given=full=>full.length===3?full.slice(1):full;
+const levelOf=(label,kids)=>{
+  let m=label.match(/\(S\s*([1-4])\)/i)||label.match(/^S\s*([1-4])/i);if(m)return'S'+m[1];
+  m=label.match(/Step\s*([1-4])/i);if(m)return'S'+m[1];
+  const ys=kids.map(k=>parseInt(k.birth,10)).filter(n=>!isNaN(n));
+  const young=ys.filter(y=>y>=20).length;
+  return ys.length&&young*2>=ys.length?'S4':'초등';
+};
+const parseRoster=(wb,teacher)=>{
+  const sheets=wb.SheetNames.filter(n=>/전체/.test(n));
+  const sn=sheets[sheets.length-1]||wb.SheetNames[0];
+  const ws=wb.Sheets[sn];const R=XLSX.utils.decode_range(ws['!ref']);
+  const get=(r,c)=>{const x=ws[XLSX.utils.encode_cell({r,c})];return x&&x.v!=null?String(x.v).trim():''};
+  let dayRow=-1;
+  for(let r=R.s.r;r<=Math.min(R.e.r,15)&&dayRow<0;r++)for(let c=R.s.c;c<=R.e.c;c++)if(/^[월화수목금토일]요일/.test(get(r,c))){dayRow=r;break}
+  if(dayRow<0)throw new Error('요일 줄을 찾지 못했어요');
+  const dayOf=[];let d='';
+  for(let c=R.s.c;c<=R.e.c;c++){const m=get(dayRow,c).match(/^([월화수목금토일])요일/);if(m)d=m[1];dayOf[c]=d}
+  const found=[];
+  for(let c=R.s.c;c<=R.e.c;c++){
+    let cur=null;
+    for(let r=dayRow+1;r<=R.e.r;r++){
+      const lines=get(r,c).split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+      if(lines.length>=3&&/^\d{1,2}:\d{2}$/.test(lines[1])){
+        cur=lines[0]===teacher&&dayOf[c]?{day:dayOf[c],time:lines[1].padStart(5,'0'),label:lines[2],kids:[]}:null;
+        if(cur)found.push(cur);continue;
+      }
+      if(cur&&lines.length===2&&/^\d/.test(lines[1])&&!/:/.test(lines[1]))cur.kids.push({full:lines[0],birth:lines[1]});
+    }
+  }
+  return {sheet:sn,found};
+};
+const applyRoster=found=>{
+  const keep=new Set();
+  found.forEach(f=>{
+    let c=S.classes.find(x=>x.day===f.day&&x.time===f.time);
+    if(!c){c={id:uid(),day:f.day,time:f.time,level:levelOf(f.label,f.kids)};S.classes.push(c)}
+    keep.add(c.id);
+    const old=kidsOf(c.id);
+    S.kids=S.kids.filter(k=>k.classId!==c.id);
+    f.kids.forEach(k=>{
+      const prev=old.find(o=>o.full===k.full)||old.find(o=>o.name===given(k.full));
+      S.kids.push({id:uid(),classId:c.id,full:k.full,name:prev&&prev.full===k.full?prev.name:given(k.full),phone:prev?prev.phone:''});
+    });
+  });
+  S.classes=S.classes.filter(c=>keep.has(c.id)||kidsOf(c.id).length);
+  sortClasses();
+  const today=DAYS[(new Date().getDay()+6)%7];const f=S.classes.find(c=>c.day===today)||S.classes[0];
+  if(f){S.cur=f.id;S.day=f.day}
+  save();
+};
+$('imBtn').addEventListener('click',()=>$('imFile').click());
+$('imFile').addEventListener('change',async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  const t=$('imTeacher').value.trim();const note=$('imNote');
+  if(!t){note.textContent='선생님 이름을 먼저 적어주세요.';return}
+  note.textContent='명부를 읽는 중이에요…';
+  try{
+    await loadXLSX();
+    const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+    const {sheet,found}=parseRoster(wb,t);
+    if(!found.length){note.textContent=`'${sheet}' 시트에서 ${t} 선생님 반을 찾지 못했어요. 이름을 확인해 주세요.`;return}
+    applyRoster(found);S.teacher=t;save();
+    const n=found.reduce((a,f)=>a+f.kids.length,0);
+    note.textContent=`'${sheet}' 시트에서 ${found.length}개 반, 아이 ${n}명을 불러왔어요. 아래에서 확인해 주세요.`;
+    renderAll();
+  }catch(err){note.textContent=err.message==='load'?'인터넷 연결을 확인하고 다시 시도해 주세요.':'파일을 읽지 못했어요. '+(err.message||'')}
+});
+if(S.teacher)$('imTeacher').value=S.teacher;
 
 const renderAll=()=>{renderSend();renderWeek();renderKids()};
 renderAll();
