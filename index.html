@@ -78,9 +78,11 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
   </div>
   <div class="card">
     <div class="step"><b>2</b><h3>사진 고르고 아이별로 나누기</h3></div>
-    <p class="small">사진첩에서 오늘 사진을 순서대로 한꺼번에 고르세요. 그다음 <b>각 아이의 마지막 사진</b>을 탭하면 거기까지가 그 아이 사진이 돼요.</p>
+    <p class="small"><b>한꺼번에:</b> 이 반 사진을 모두 고른 뒤, 화면에 나온 아이의 <b>마지막 사진</b>을 탭하면 거기까지가 그 아이 사진이 돼요.<br><b>아이별로:</b> 아래 3번 카드의 <b>이 아이 사진 고르기</b>로 아이마다 따로 골라도 돼요.</p>
     <div class="row">
-      <label class="ghost" style="margin:0"><input id="pick" type="file" accept="image/*" multiple style="display:none"><span role="button" tabindex="0" id="pickBtn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer">사진 고르기</span></label>
+      <input id="pick" type="file" accept="image/*" multiple hidden>
+      <input id="pickOne" type="file" accept="image/*" multiple hidden>
+      <button id="pickBtn">사진 고르기</button>
       <button class="ghost" id="undo">한 단계 되돌리기</button>
       <button class="ghost" id="clearPh">사진 비우기</button>
     </div>
@@ -283,14 +285,24 @@ $('grid').addEventListener('click',e=>{
   renderSend();
 });
 $('undo').addEventListener('click',()=>{const h=history.pop();if(h){h.forEach(j=>photos[j].kid=null);renderSend()}});
-$('clearPh').addEventListener('click',()=>{photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];history=[];sent={};renderSend()});
+$('clearPh').addEventListener('click',()=>{photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];pickFor=null;history=[];sent={};renderSend()});
 $('pickBtn').addEventListener('click',()=>$('pick').click());
-$('pickBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('pick').click()}});
-$('pick').addEventListener('change',e=>{
-  const fs=[...e.target.files].sort((a,b)=>a.lastModified-b.lastModified);
-  fs.forEach(f=>photos.push({file:f,url:URL.createObjectURL(f),kid:null}));
-  e.target.value='';renderSend();
-});
+const thumb=async f=>{
+  try{const bm=await createImageBitmap(f);const w=240,h=Math.round(bm.height*w/bm.width);
+    const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(bm,0,0,w,h);bm.close&&bm.close();
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.7));return URL.createObjectURL(b)}
+  catch(e){return URL.createObjectURL(f)}
+};
+const addPhotos=async(files,kid)=>{
+  const fs=[...files].map((f,i)=>({f,i})).sort((a,b)=>(a.f.lastModified-b.f.lastModified)||(a.i-b.i)).map(x=>x.f);
+  $('now').textContent=`사진 ${fs.length}장을 불러오는 중이에요…`;
+  for(const f of fs)photos.push({file:f,url:await thumb(f),kid:kid||null});
+  renderSend();
+};
+$('pick').addEventListener('change',e=>{const fs=e.target.files;if(fs&&fs.length)addPhotos(fs);e.target.value=''});
+let pickFor=null;
+$('pickOne').addEventListener('change',e=>{const fs=e.target.files;if(fs&&fs.length&&pickFor)addPhotos(fs,pickFor);e.target.value=''});
+
 
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const smsHref=(phone,body)=>`sms:${phone.replace(/[^0-9+]/g,'')}${isIOS?'&':'?'}body=${encodeURIComponent(body)}`;
@@ -305,6 +317,7 @@ const renderOut=()=>{
       <div class="kidhead"><h3><i class="dot" style="background:${color(i)}"></i>${esc(k.name)}</h3><span class="small">사진 ${n}장${k.phone?' · '+esc(k.phone):' · 번호 없음'} ${sent[k.id]?'<span class="sent">· 보냄</span>':''}</span></div>
       <div class="msg">${esc(m)}</div>
       <div class="row">
+        <button class="ghost" data-addfor="${k.id}">이 아이 사진 고르기</button>
         <button class="hot" data-share="${k.id}">사진+글 보내기</button>
         <button class="ghost" data-copy="${k.id}">글 복사</button>
         ${k.phone?`<a href="${smsHref(k.phone,m)}" data-sms="${k.id}" style="display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ink)">문자로 글만 보내기</a>`:''}
@@ -314,6 +327,7 @@ const renderOut=()=>{
   }).join('');
 };
 $('out').addEventListener('click',async e=>{
+  const af=e.target.closest('[data-addfor]');if(af){pickFor=af.dataset.addfor;$('pickOne').click();return}
   const sh=e.target.closest('[data-share]'),cp=e.target.closest('[data-copy]'),sm=e.target.closest('[data-sms]');
   const id=(sh||cp||sm)?.dataset.share||(sh||cp||sm)?.dataset.copy||(sh||cp||sm)?.dataset.sms;
   if(!id)return;
