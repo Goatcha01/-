@@ -78,7 +78,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
   </div>
   <div class="card">
     <div class="step"><b>2</b><h3>사진 고르고 아이별로 나누기</h3></div>
-    <p class="small"><b>한꺼번에:</b> 이 반 사진을 모두 고른 뒤, 화면에 나온 아이의 <b>마지막 사진</b>을 탭하면 거기까지가 그 아이 사진이 돼요.<br><b>아이별로:</b> 아래 3번 카드의 <b>이 아이 사진 고르기</b>로 아이마다 따로 골라도 돼요.</p>
+    <p class="small">이 반 사진을 순서 상관없이 모두 고르세요. 노란 칸에서 아이 이름을 누르고 그 아이 사진을 탭하면 돼요. 아이마다 따로 고르고 싶으면 3번 카드의 <b>이 아이 사진 고르기</b>를 써도 돼요.</p>
     <div class="row">
       <input id="pick" type="file" accept="image/*" multiple hidden>
       <input id="pickOne" type="file" accept="image/*" multiple hidden>
@@ -253,38 +253,31 @@ $('classChips').addEventListener('click',e=>{
   renderSend();
 });
 const curKids=()=>kidsOf(S.cur);
-const nextKidIdx=()=>{
-  const ks=curKids();const used=new Set(photos.map(p=>p.kid).filter(Boolean));
-  return ks.findIndex(k=>!used.has(k.id));
-};
+let selKid=null;
 const renderNow=()=>{
   const ks=curKids();
   if(!ks.length){$('now').innerHTML='이 반에 아이가 없어요. <b>반·아이 관리</b>에서 추가해 주세요.';return}
-  if(!photos.length){$('now').innerHTML='<span>사진을 고르면 시작돼요</span>';return}
-  const i=nextKidIdx();
+  if(!ks.some(k=>k.id===selKid))selKid=ks[0].id;
   const left=photos.filter(p=>!p.kid).length;
-  if(i<0||!left){$('now').innerHTML=`<strong>나누기 완료</strong><span>아래에서 보내세요</span>`;return}
-  $('now').innerHTML=`<span>지금 나누는 중</span><strong><i class="dot" style="background:${color(i)}"></i>${esc(ks[i].name)}</strong><span class="small" style="color:#1d1a14">이 아이의 <b>마지막 사진</b>을 탭하세요 · 남은 사진 ${left}장</span>`;
+  $('now').innerHTML=`<div style="width:100%"><span class="small" style="color:#1d1a14">아이를 고르고, 그 아이가 나온 사진을 탭하세요. 다시 탭하면 빠져요.${photos.length?` · 남은 사진 ${left}장`:''}</span>
+    <div class="chips">${ks.map((k,i)=>`<button data-sel="${k.id}" aria-pressed="${k.id===selKid}" style="${k.id===selKid?`background:${color(i)};color:#fff`:''}"><i class="dot" style="background:${k.id===selKid?'#fff':color(i)}"></i>${esc(k.name)} ${photos.filter(p=>p.kid===k.id).length}</button>`).join('')}</div></div>`;
 };
+$('now').addEventListener('click',e=>{const b=e.target.closest('[data-sel]');if(!b)return;selKid=b.dataset.sel;renderNow()});
 const renderGrid=()=>{
   const ks=curKids();
   $('grid').innerHTML=photos.map((p,i)=>{
     const ki=ks.findIndex(k=>k.id===p.kid);
-    return `<button class="ph" data-i="${i}" aria-label="사진 ${i+1}${ki>=0?', '+esc(ks[ki].name):''}"><img src="${p.url}" alt=""><span class="n">${i+1}</span>${ki>=0?`<span style="background:${color(ki)}">${esc(ks[ki].name)}</span>`:''}</button>`;
+    return `<button class="ph" data-i="${i}" aria-label="사진 ${i+1}${ki>=0?', '+esc(ks[ki].name):''}" style="${ki>=0?`outline:3px solid ${color(ki)};outline-offset:-3px`:''}"><img src="${p.url}" alt=""><span class="n">${i+1}</span>${ki>=0?`<span style="background:${color(ki)}">${esc(ks[ki].name)}</span>`:''}</button>`;
   }).join('');
 };
 $('grid').addEventListener('click',e=>{
-  const b=e.target.closest('.ph');if(!b)return;
-  const i=+b.dataset.i;const ks=curKids();const k=nextKidIdx();
-  if(k<0||photos[i].kid)return;
-  const changed=[];
-  for(let j=0;j<=i;j++)if(!photos[j].kid){photos[j].kid=ks[k].id;changed.push(j)}
-  history.push(changed);
-  // last kid gets everything remaining automatically
-  if(k===ks.length-2){const rest=[];photos.forEach((p,j)=>{if(!p.kid){p.kid=ks[k+1].id;rest.push(j)}});if(rest.length)history.push(rest)}
+  const b=e.target.closest('.ph');if(!b||!selKid)return;
+  const i=+b.dataset.i;const prev=photos[i].kid;
+  photos[i].kid=prev===selKid?null:selKid;
+  history.push([[i,prev]]);
   renderSend();
 });
-$('undo').addEventListener('click',()=>{const h=history.pop();if(h){h.forEach(j=>photos[j].kid=null);renderSend()}});
+$('undo').addEventListener('click',()=>{const h=history.pop();if(h){h.forEach(([j,v])=>photos[j].kid=v);renderSend()}});
 $('clearPh').addEventListener('click',()=>{photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];pickFor=null;history=[];sent={};renderSend()});
 $('pickBtn').addEventListener('click',()=>$('pick').click());
 const thumb=async f=>{
