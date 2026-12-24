@@ -86,6 +86,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
       <button class="ghost" id="undo">한 단계 되돌리기</button>
       <button class="ghost" id="clearPh">사진 비우기</button>
     </div>
+    <p class="small" id="loadNote" role="status"></p>
     <div class="now" id="now"></div>
     <div class="grid" id="grid"></div>
   </div>
@@ -283,7 +284,7 @@ const renderGrid=()=>{
   const ks=curKids();
   $('grid').innerHTML=photos.map((p,i)=>{
     const ki=ks.findIndex(k=>k.id===p.kid);
-    return `<button class="ph" data-i="${i}" aria-label="사진 ${i+1}${ki>=0?', '+esc(ks[ki].name):''}" style="${ki>=0?`outline:3px solid ${color(ki)};outline-offset:-3px`:''}"><img src="${p.url}" alt=""><span class="n">${i+1}</span>${ki>=0?`<span style="background:${color(ki)}">${esc(ks[ki].name)}</span>`:''}</button>`;
+    return `<button class="ph" data-i="${i}" aria-label="사진 ${i+1}${ki>=0?', '+esc(ks[ki].name):''}" style="${ki>=0?`outline:3px solid ${color(ki)};outline-offset:-3px`:''}"><img src="${p.url||'data:image/gif;base64,R0lGODlhAQABAAAAACw='}" alt=""><span class="n">${i+1}</span>${ki>=0?`<span style="background:${color(ki)}">${esc(ks[ki].name)}</span>`:''}</button>`;
   }).join('');
 };
 $('grid').addEventListener('click',e=>{
@@ -296,16 +297,23 @@ $('grid').addEventListener('click',e=>{
 $('undo').addEventListener('click',()=>{const h=history.pop();if(h){h.forEach(([j,v])=>photos[j].kid=v);renderSend()}});
 $('clearPh').addEventListener('click',()=>{photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];pickFor=null;history=[];sent={};renderSend()});
 $('pickBtn').addEventListener('click',()=>$('pick').click());
-const thumb=async f=>{
-  try{const bm=await createImageBitmap(f);const w=240,h=Math.round(bm.height*w/bm.width);
-    const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(bm,0,0,w,h);bm.close&&bm.close();
-    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.7));return URL.createObjectURL(b)}
-  catch(e){return URL.createObjectURL(f)}
+const thumbOf=async f=>{
+  const draw=(src,w0,h0)=>{const w=240,h=Math.max(1,Math.round(h0*w/w0));const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(src,0,0,w,h);return new Promise(r=>c.toBlob(b=>r(b?URL.createObjectURL(b):null),'image/jpeg',.7))};
+  try{const bm=await createImageBitmap(f);const u=await draw(bm,bm.width,bm.height);bm.close&&bm.close();if(u)return u}catch(e){}
+  try{const o=URL.createObjectURL(f);const im=new Image();im.src=o;await im.decode();const u=await draw(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(o);if(u)return u}catch(e){}
+  return URL.createObjectURL(f);
 };
+let loading=0;
 const addPhotos=async(files,kid)=>{
   const fs=[...files].map((f,i)=>({f,i})).sort((a,b)=>(a.f.lastModified-b.f.lastModified)||(a.i-b.i)).map(x=>x.f);
-  $('now').textContent=`사진 ${fs.length}장을 불러오는 중이에요…`;
-  for(const f of fs)photos.push({file:f,url:await thumb(f),kid:kid||null});
+  const items=fs.map(f=>({file:f,url:'',kid:kid||null}));
+  photos.push(...items);loading+=items.length;renderSend();
+  let done=0;
+  for(const it of items){
+    it.url=await thumbOf(it.file);done++;loading--;
+    const el=document.querySelector(`.ph[data-i="${photos.indexOf(it)}"] img`);if(el)el.src=it.url;
+    $('loadNote').textContent=loading?`사진 미리보기 만드는 중 ${done}/${items.length} · 기다리는 동안에도 탭해서 나눌 수 있어요`:'';
+  }
   renderSend();
 };
 $('pick').addEventListener('change',e=>{const fs=e.target.files;if(fs&&fs.length)addPhotos(fs);e.target.value=''});
@@ -328,7 +336,7 @@ const renderOut=()=>{
       ${edits[k.id]!=null?`<button class="ghost" data-revert="${k.id}" style="margin-bottom:8px">원래 글로 되돌리기</button>`:''}
       <div class="row">
         <button class="ghost" data-addfor="${k.id}">이 아이 사진 고르기</button>
-        <button class="hot" data-share="${k.id}">사진+글 보내기</button>
+        ${n>BATCH?Array.from({length:Math.ceil(n/BATCH)},(_,b)=>`<button class="hot" data-share="${k.id}" data-part="${b}">${b===0?'글+':''}사진 ${b*BATCH+1}~${Math.min(n,(b+1)*BATCH)}${parts[k.id+':'+b]?' ✓':''}</button>`).join(''):`<button class="hot" data-share="${k.id}" data-part="0">사진+글 보내기</button>`}
         <button class="ghost" data-copy="${k.id}">글 복사</button>
         ${k.phone?`<a href="${smsHref(k.phone,m)}" data-sms="${k.id}" style="display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ink)">문자로 글만 보내기</a>`:''}
       </div>
@@ -346,19 +354,24 @@ $('out').addEventListener('click',async e=>{
   const note=t=>{const el=document.querySelector(`[data-note="${id}"]`);if(el)el.textContent=t};
   if(sm){sent[id]=1;setTimeout(renderOut,500);return}
   if(cp){try{await navigator.clipboard.writeText(m);note('복사했어요. 대화방에 붙여넣으세요.')}catch(err){note('복사가 막혔어요. 위 글을 길게 눌러 복사해 주세요.')}return}
-  const files=photos.filter(p=>p.kid===id).map(p=>p.file);
-  const data={text:m,files};
+  const part=+(sh.dataset.part||0);
+  const all=photos.filter(p=>p.kid===id).map(p=>p.file);
+  const files=all.slice(part*BATCH,(part+1)*BATCH);
+  const data=part===0?{text:m,files}:{files};
   try{
     if(!navigator.share||(files.length&&navigator.canShare&&!navigator.canShare(data)))throw new Error('no-share');
     await navigator.share(files.length?data:{text:m});
-    sent[id]=1;renderOut();
+    parts[id+':'+part]=1;
+    if(Math.ceil(all.length/BATCH)<=1||Array.from({length:Math.ceil(all.length/BATCH)},(_,b)=>parts[id+':'+b]).every(Boolean))sent[id]=1;
+    renderOut();
+    if(all.length>(part+1)*BATCH)note(`다음 묶음(사진 ${(part+1)*BATCH+1}~)도 같은 대화방에 보내주세요.`);
   }catch(err){
     if(err&&err.name==='AbortError')return;
     try{await navigator.clipboard.writeText(m);note('이 화면에서는 공유 창을 열 수 없어서 글만 복사했어요. 휴대폰 브라우저(사파리·크롬)에서 열면 사진까지 한 번에 보낼 수 있어요.')}
     catch(e2){note('이 화면에서는 공유 창을 열 수 없어요. 휴대폰 브라우저(사파리·크롬)에서 열어주세요.')}
   }
 });
-const edits={};
+const edits={};const parts={};const BATCH=30;
 const msgOf=k=>edits[k.id]!=null?edits[k.id]:buildMsg(k);
 $('out').addEventListener('input',e=>{
   const id=e.target.dataset.edit;if(!id)return;edits[id]=e.target.value;
