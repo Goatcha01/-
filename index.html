@@ -92,7 +92,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
   </div>
   <div class="card">
     <div class="step"><b>3</b><h3>아이별로 보내기</h3></div>
-    <p class="small"><b>사진+글 보내기</b>를 누르면 휴대폰 공유 창이 열려요. 메시지나 카카오톡에서 어머님을 고르면 끝이에요. 공유 창이 안 열리는 화면에서는 글을 복사해 붙여넣으세요.</p>
+    <p class="small">카카오톡은 사진과 글을 한 번에 받지 못해서 따로 보내요. <b>사진 보내기</b>를 누르고 어머님 대화방을 고른 다음, <b>글 보내기</b>를 눌러 같은 대화방을 고르면 돼요. 사진은 한 번에 30장씩 나눠져요.</p>
     <details class="card" id="sdBox" style="background:var(--bg)">
       <summary style="cursor:pointer;font-weight:700;min-height:32px">이 반 설명 고치기 <span class="small" id="sdLvl"></span></summary>
       <p class="small">여기서 고치면 같은 단계의 모든 반 메시지에 들어가요.</p>
@@ -336,7 +336,8 @@ const renderOut=()=>{
       ${edits[k.id]!=null?`<button class="ghost" data-revert="${k.id}" style="margin-bottom:8px">원래 글로 되돌리기</button>`:''}
       <div class="row">
         <button class="ghost" data-addfor="${k.id}">이 아이 사진 고르기</button>
-        ${n>BATCH?Array.from({length:Math.ceil(n/BATCH)},(_,b)=>`<button class="hot" data-share="${k.id}" data-part="${b}">${b===0?'글+':''}사진 ${b*BATCH+1}~${Math.min(n,(b+1)*BATCH)}${parts[k.id+':'+b]?' ✓':''}</button>`).join(''):`<button class="hot" data-share="${k.id}" data-part="0">사진+글 보내기</button>`}
+        ${Array.from({length:Math.ceil(n/BATCH)},(_,b)=>`<button class="hot" data-share="${k.id}" data-part="${b}">${n>BATCH?`사진 ${b*BATCH+1}~${Math.min(n,(b+1)*BATCH)}`:`사진 ${n}장`} 보내기${parts[k.id+':'+b]?' ✓':''}</button>`).join('')}
+        <button class="hot" data-share="${k.id}" data-part="t">글 보내기${parts[k.id+':t']?' ✓':''}</button>
         <button class="ghost" data-copy="${k.id}">글 복사</button>
         ${k.phone?`<a href="${smsHref(k.phone,m)}" data-sms="${k.id}" style="display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ink)">문자로 글만 보내기</a>`:''}
       </div>
@@ -354,17 +355,19 @@ $('out').addEventListener('click',async e=>{
   const note=t=>{const el=document.querySelector(`[data-note="${id}"]`);if(el)el.textContent=t};
   if(sm){sent[id]=1;setTimeout(renderOut,500);return}
   if(cp){try{await navigator.clipboard.writeText(m);note('복사했어요. 대화방에 붙여넣으세요.')}catch(err){note('복사가 막혔어요. 위 글을 길게 눌러 복사해 주세요.')}return}
-  const part=+(sh.dataset.part||0);
+  const part=sh.dataset.part;
   const all=photos.filter(p=>p.kid===id).map(p=>p.file);
-  const files=all.slice(part*BATCH,(part+1)*BATCH);
-  const data=part===0?{text:m,files}:{files};
+  const nb=Math.ceil(all.length/BATCH);
+  const files=part==='t'?[]:all.slice(+part*BATCH,(+part+1)*BATCH);
+  const data=part==='t'?{text:m}:{files};
   try{
     if(!navigator.share||(files.length&&navigator.canShare&&!navigator.canShare(data)))throw new Error('no-share');
-    await navigator.share(files.length?data:{text:m});
+    await navigator.share(data);
     parts[id+':'+part]=1;
-    if(Math.ceil(all.length/BATCH)<=1||Array.from({length:Math.ceil(all.length/BATCH)},(_,b)=>parts[id+':'+b]).every(Boolean))sent[id]=1;
+    if(parts[id+':t']&&Array.from({length:nb},(_,b)=>parts[id+':'+b]).every(Boolean))sent[id]=1;
     renderOut();
-    if(all.length>(part+1)*BATCH)note(`다음 묶음(사진 ${(part+1)*BATCH+1}~)도 같은 대화방에 보내주세요.`);
+    const left=[...Array.from({length:nb},(_,b)=>parts[id+':'+b]?null:`사진 ${b*BATCH+1}~`),parts[id+':t']?null:'글'].filter(Boolean);
+    if(left.length)note(`남은 것: ${left.join(', ')} · 같은 대화방에 보내주세요.`);
   }catch(err){
     if(err&&err.name==='AbortError')return;
     try{await navigator.clipboard.writeText(m);note('이 화면에서는 공유 창을 열 수 없어서 글만 복사했어요. 휴대폰 브라우저(사파리·크롬)에서 열면 사진까지 한 번에 보낼 수 있어요.')}
